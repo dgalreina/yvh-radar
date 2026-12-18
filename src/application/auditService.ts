@@ -1,5 +1,5 @@
 import { AuditRecord, AuditRepository } from '../repositories/auditRepository';
-import { HttpError } from '../http/errors';
+import { NotFoundError } from './errors';
 
 export class AuditService {
   constructor(private readonly audits: AuditRepository) {}
@@ -10,11 +10,11 @@ export class AuditService {
 
   async get(id: string): Promise<AuditRecord> {
     const record = await this.audits.findById(id);
-    if (!record) throw new HttpError(404, `Audit ${id} not found`);
+    if (!record) throw new NotFoundError(`Audit ${id} not found`);
     return record;
   }
 
   async remove(id: string): Promise<void> {
-    if (!(await this.audits.deleteById(id))) throw new HttpError(404, `Audit ${id} not found`);
+    if (!(await this.audits.deleteById(id))) throw new NotFoundError(`Audit ${id} not found`);
   }
 }

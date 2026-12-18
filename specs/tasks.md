@@ -39,4 +39,4 @@ Marca `[x]` al completar. Cada bloque termina con una entrada en `BITACORA.md`.
 - [x] T20. `scripts/audit-list.sh`, `audit-get.sh`, `audit-delete.sh`.
 - [x] T21. `README.md`.
 - [x] T22. `BITACORA.md` final: directrices, iteraciones, prompts exactos.
-- [ ] T23. Empaquetado / repositorio (pendiente: decisión del ingeniero, ver nota en BITACORA).
+- [x] T23. Empaquetado / repositorio: repo público en GitHub y zip generado desde git.

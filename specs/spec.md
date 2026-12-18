@@ -108,7 +108,7 @@ Un protocolo nuevo = **un fichero** que implementa `Protocol { name, priority, f
 ## 6. Requisitos no funcionales
 
 - Tamaño máximo del body JSON: **5 MB** (el defecto de Express, 100 KB, daría 413 con scans grandes).
-- Persistencia obligatoria: si la auditoría no se puede guardar (p. ej. Mongo caído), `POST /radar` responde **500** aunque el cálculo estuviera hecho. **Decisión**: el enunciado exige persistir cada petición y resultado en un sistema crítico, así que no se devuelve un objetivo no auditado. Alternativa: responder igualmente y registrar el fallo.
+- Persistencia obligatoria: si la auditoría no se puede guardar (p. ej. Mongo caído), `POST /radar` responde **500** aunque el cálculo estuviera hecho. **Decisión**: el enunciado exige persistir cada petición y resultado en un sistema crítico, así que no se devuelve un objetivo no auditado. Alternativa: responder igualmente y registrar el fallo. Con Mongo caído se espera como máximo **3 s** a encontrar servidor (`serverSelectionTimeoutMS`; el driver espera 30 s por defecto); el mismo límite se aplica al arrancar.
 
 - Capas: routes → controller → service → dominio puro → repository (interfaz + implementación Mongo). El dominio no importa Express ni Mongoose.
 - Validación y manejo de errores en middleware.
@@ -135,7 +135,7 @@ Propuestas por la unidad y validadas por el ingeniero (con los ajustes indicados
 |---|---|---|
 | D1 | Empate total → primer punto en orden de llegada (recorrido único, comparación estricta). | Aprobada. |
 | D2 | `protocols: []` es válido y devuelve el primer punto válido. El enunciado no lo cubre; **decisión del ingeniero**. Alternativa defendible: 400. | Aprobada, documentada como decisión. |
-| D3 | Protocolo desconocido → 400, validado contra el registro (cumple la extensibilidad). Además `protocols` debe ser array de strings. No se validan incompatibilidades. | Aprobada con ajustes. |
+| D3 | Protocolo desconocido → 400, validado contra el registro (cumple la extensibilidad). Además `protocols` debe ser array de strings, también con un solo protocolo, como en el ejemplo del enunciado y en los 13 casos de prueba; un string suelto da 400. No se validan incompatibilidades. | Aprobada con ajustes. |
 | D4 | Valores inválidos → 400: `allies` y `enemies.number` negativos o no enteros; `type` distinto de soldier/mech; coordenadas no numéricas. `number == 0` → punto ignorado. | Aprobada, ampliada. |
 | D5 | Los 400 no se auditan: no hay resultado que registrar. **Decisión explícita**; en un sistema crítico podría interesar auditar rechazos. | Aprobada, documentada como decisión. |
 | D6 | `DELETE` → 204. Id inexistente en GET/DELETE → 404. Id con formato inválido → 400. | Aprobada, ampliada. |

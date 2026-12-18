@@ -4,7 +4,17 @@ Registro del proceso de desarrollo asistido por IA: directrices, fases de recali
 
 ## 0. Diseño y revisión en chat con otro asistente
 
-- Se le adjuntó el PDF de la especificación, mi decisión de emplear SDD y enfoque en eficiencia.
+Antes de abrir Claude Code, el diseño y la revisión se hicieron en una conversación
+con otro asistente (Claude en chat), que no tocó el proyecto. Aquí se registra qué
+propuso el asistente y qué decidí yo.
+
+### Mensajes míos (literales)
+
+1. (Adjunto el PDF) "Mira tengo que hacer esta aplicación, hacemos un primer planteamiento? Lo resolvemos con sdd?"
+2. (respuesta a dudas del asistente) "A tus dudas. La 1 la doy por supuesta. La 2 como dice ese en caso negativo cualquier
+   otro pues es preferencia. 3. Supongo que devolvemos un null o algo así? Y objeto vacío?
+   4. No lo sé"
+3. (Adjunto tests.sh y test_cases.txt)
 
 ### Propuestas del asistente
 - Patrones: Strategy + Registry; pipeline filtros -> comparadores; capas.
@@ -38,10 +48,11 @@ Registro del proceso de desarrollo asistido por IA: directrices, fases de recali
 
 | # | Que propuso la unidad | Que corregi y por que |
 |---|-----------------------|-----------------------|
-| F1 | Genera `specs/spec.md`, `plan.md` y `tasks.md` sin codigo, segun el prompt inicial. Anade decisiones propias (D1-D8 en spec.md: desempate por orden de llegada, `protocols` vacio permitido, protocolo desconocido -> 400, 400 no auditados, DELETE 204, paginacion en `/audit`) y compara `distSq` con 10000 para evitar coma flotante en el limite de 100. | Pendiente de mi revision. Las decisiones D1-D8 son de la IA, no mias: las valido o corrijo antes de implementar. Verificado a mano que los tests 9-13 salen con las prioridades definidas (prioritize-mech=20 antes que closest=30). |
-| F2 | (Revision de F1) La unidad propuso D1-D8. | Aprobadas todas, con correcciones mias: (D2, D5) dejar escritas como decisiones del ingeniero; (D3) validar `protocols` como array de strings contra el registro, sin validar incompatibilidades; (D4) incoherencia detectada: si `allies` negativo da 400, `enemies.number` negativo/no entero tambien, y 0 solo ignora el punto; validar `type` y coordenadas; (D6) 404 en id inexistente y 400 en id con formato invalido; (D8) orden por fecha desc, array plano con total en `X-Total-Count`, `limit` invalido -> 400 y >100 recortado. Spec y plan actualizados. |
+| F1 | Genera `specs/spec.md`, `plan.md` y `tasks.md` sin codigo, segun el prompt inicial. Anade decisiones propias (D1-D8 en spec.md: desempate por orden de llegada, `protocols` vacio permitido, protocolo desconocido -> 400, 400 no auditados, DELETE 204, paginacion en `/audit`) y compara `distSq` con 10000 para evitar coma flotante en el limite de 100. | Las decisiones D1-D8 son de la IA, no mias: las valido o corrijo antes de implementar. Verificado a mano que los tests 9-13 salen con las prioridades definidas (prioritize-mech=20 antes que closest=30). |
+| F2 | (Revision de F1) La unidad propuso D1-D8. | Aprobadas todas, con correcciones mias: (D2, D5) dejar escritas como decisiones del ingeniero; (D3) validar `protocols` como array de strings contra el registro, sin validar incompatibilidades; (D4) incoherencia detectada por el asistente de chat y validada por mi: si `allies` negativo da 400, `enemies.number` negativo/no entero tambien, y 0 solo ignora el punto; validar `type` y coordenadas; (D6) 404 en id inexistente y 400 en id con formato invalido; (D8) orden por fecha desc, array plano con total en `X-Total-Count`, `limit` invalido -> 400 y >100 recortado. Spec y plan actualizados. |
 | F3 | Implementacion completa (T1-T22): dominio con Strategy+Registry, pipeline O(n), persistencia Mongoose, HTTP con zod, scripts y README. | Adaptaciones al repo existente: los tests van junto al codigo (`src/**/*.test.ts`, segun `jest.config.js`) y se usa `tsx` en vez de `ts-node-dev`; unica dependencia nueva, `zod`. **Desvio de proceso de la IA**: el plan decia TDD (test primero) pero escribio el dominio antes que los tests; compensado con 36 tests (incl. los 13 de `test_cases.txt` leidos del fichero, limite 100/100.01, fallbacks, orden de protocolos, extensibilidad). Verificado: `npm test` 36/36, `tsc` sin errores, `./tests.sh` 13/13 contra Mongo real, y a mano 400/404/204/`X-Total-Count`/limit/skip/ids invalidos/JSON malformado y los tres scripts. |
 | F4 | (Revision de F3 hecha con el asistente de chat; el ingeniero la valida y pide corregirla) Se detectan tres desvios que la unidad no habia visto: (1) `validateBody` reemplazaba `req.body` por la salida de zod, que descarta campos desconocidos, asi que la auditoria no guardaba el body "tal cual"; (2) `express.json()` limita a 100 KB y un scan grande daria 413; (3) si Mongo cae, `POST /radar` da 500. | (1) Corregido en codigo: ya no se reescribe `req.body`. (2) Limite subido a 5 MB. (3) Decision mia, documentada en spec: se mantiene el 500 porque el enunciado exige persistir en un sistema critico y no se devuelve un objetivo sin auditar. Nuevo `src/app.test.ts` (5 tests HTTP con repositorio en memoria) que cubre string exacto, body original auditado, scan de ~1 MB, 500 por fallo de persistencia y 400 no auditado. Total 41 tests. |
+| F5 | (Revision final con Claude Opus en Claude Code, primero en solo lectura) Confirma 41/41 tests, `tsc` sin errores y `./tests.sh` 13/13. Propone: (1) dar permiso de ejecucion a los `.sh`, que en Linux dan `Permission denied`; (2) aceptar `protocols` como string suelto, por la frase "Protocolo o lista de protocolos"; (3) reducir la espera con Mongo caido, que tardaba 30 s en dar el 500; (4) anadir tests de `/audit`; (5) que `auditService` no importe `HttpError` de la capa HTTP; (6) valorar un resumen en `GET /audit` en vez de los scans completos, aunque recomienda dejarlo; (7) regenerar el zip, que llevaba finales de linea CRLF y fallaba en Linux. | (2) **Rechazada por mi**: una lista es un array, y tanto el ejemplo del enunciado (con un solo protocolo) como los 13 casos usan array; se mantiene D3, con el motivo anadido en la spec. (6) **No se aplica**, siguiendo la recomendacion de la unidad: `limit` ya acota el numero de registros y el listado muestra la peticion completa. **Aplicadas** (1), (3), (4) y (5): permisos en git; `serverSelectionTimeoutMS` de 3 s; 11 tests nuevos de `/audit`; `NotFoundError` en la capa de aplicacion, que el `errorHandler` traduce a 404. (7) **Aplicada**: zip regenerado desde git con finales de linea LF y permisos de ejecucion. Verificado: `npm test` 52/52, `tsc` sin errores, `./tests.sh` 13/13 contra Mongo real y 500 en 3,0 s con Mongo parado. Esta fila la redacto la unidad a peticion mia. |
 
 ## 3. Prompts exactos
 
@@ -78,6 +89,20 @@ Ver `PROMPT_INICIAL.md`.
 > Limite de tamano. express.json() tiene un limite de 100 KB por defecto. Un scan muy grande daria 413. Los tests caben de sobra (el mayor pesa unos 4 KB por linea), asi que es opcional, pero sube el limite si quieres cubrirlo.
 > Si Mongo cae, POST /radar devuelve 500 aunque el calculo estaba hecho. Dado que el enunciado exige persistir, es defendible; anotalo como decision en la spec.
 
-### Prompt 7
+### Prompt 7 (F5, revisión con Opus)
 
-(pegar aqui cada prompt posterior, tal cual se emitio)
+> dada las especificacion que te mando y los test echa un ojo a este proyecto y dime si lo ves optimo, eficiente y en definitiva perfecto. No modifiques nada, solo notificamelo
+
+### Prompt 8 (F5, seguimiento de la revision)
+
+> he rellenado la bitacora
+
+> pero espera independientemente de la bitacora, me diste antes mejoras reales del codigo
+
+### Prompt 9 (F5, rechazo de la propuesta 2)
+
+> el 2 no se... entiendo que lista de protocolos es un array
+
+### Prompt 10 (F5, aplicacion de las mejoras)
+
+> si aplicalas y rellena la bitacora con lo que creas conveniente
