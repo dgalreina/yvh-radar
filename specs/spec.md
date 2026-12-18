@@ -54,7 +54,7 @@ Ambos 200 se auditan. Los 400 **no** se auditan (no hay cálculo).
 
 Parámetros de `GET /audit`: `limit` debe ser entero > 0 (no numérico o <= 0 → 400); valores > 100 se recortan a 100. `skip` debe ser entero >= 0 (si no, 400).
 
-Registro de auditoría: `{ id, request, result, createdAt }`. `request` es el body recibido tal cual; `result` es `{x,y}` o `null`.
+Registro de auditoría: `{ id, request, result, createdAt }`. `request` es el body recibido **tal cual** (incluidos campos desconocidos; no se reescribe con el resultado de la validación); `result` es `{x,y}` o `null`.
 
 ## 4. Reglas de dominio
 
@@ -107,6 +107,9 @@ Un protocolo nuevo = **un fichero** que implementa `Protocol { name, priority, f
 
 ## 6. Requisitos no funcionales
 
+- Tamaño máximo del body JSON: **5 MB** (el defecto de Express, 100 KB, daría 413 con scans grandes).
+- Persistencia obligatoria: si la auditoría no se puede guardar (p. ej. Mongo caído), `POST /radar` responde **500** aunque el cálculo estuviera hecho. **Decisión**: el enunciado exige persistir cada petición y resultado en un sistema crítico, así que no se devuelve un objetivo no auditado. Alternativa: responder igualmente y registrar el fallo.
+
 - Capas: routes → controller → service → dominio puro → repository (interfaz + implementación Mongo). El dominio no importa Express ni Mongoose.
 - Validación y manejo de errores en middleware.
 - Tests unitarios del dominio (Jest).
@@ -138,3 +141,4 @@ Propuestas por la unidad y validadas por el ingeniero (con los ajustes indicados
 | D6 | `DELETE` → 204. Id inexistente en GET/DELETE → 404. Id con formato inválido → 400. | Aprobada, ampliada. |
 | D7 | `scan: []` → 200 `null`, auditado. | Aprobada. |
 | D8 | `GET /audit`: array plano, orden `createdAt` desc, total en `X-Total-Count`, `limit` > 100 recortado a 100, `limit` inválido → 400. Si se prefiriera envoltorio `{items,total,limit,skip}`, documentarlo en el README. | Aprobada, ampliada. |
+| D9 | Auditoría guarda el body original sin reescribir; límite de body 5 MB; fallo de persistencia → 500 (ver §6). | Añadida tras revisión del ingeniero. |

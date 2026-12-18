@@ -11,7 +11,8 @@ export const validateBody =
       const details = parsed.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message }));
       return next(new HttpError(400, 'Invalid request body', details));
     }
-    req.body = parsed.data;
+    // No se sustituye req.body: la auditoría guarda el body original tal cual.
+    // El cálculo ignora los campos desconocidos, así que no hace falta el resultado de zod.
     next();
   };
 
