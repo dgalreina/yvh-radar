@@ -2,12 +2,32 @@
 
 Registro del proceso de desarrollo asistido por IA: directrices, fases de recalibracion y prompts exactos.
 
+## 0. Diseño y revisión en chat con otro asistente
+
+- Se le adjuntó el PDF de la especificación, mi decisión de emplear SDD y enfoque en eficiencia.
+
+### Propuestas del asistente
+- Patrones: Strategy + Registry; pipeline filtros -> comparadores; capas.
+- Separar protocolos en filtros y preferencias; prioridad numérica fija por protocolo.
+- Eficiencia O(n) con un único recorrido, sin ordenar.
+- Esqueleto del proyecto y prompt inicial para Claude Code.
+- Validó el diseño contra los 13 casos de test con una implementación desechable (no incluida).
+- Detectó en la revisión de la spec la incoherencia D4 y los tres desvíos de F4
+  (body original, límite de 100 KB, 500 si cae Mongo).
+
+### Decisiones mías
+- Usar SDD y este método: diseñar en chat y ejecutar en Claude Code.
+- Interpretar assist-allies y prioritize-mech como preferencias con fallback.
+- Sin objetivo válido: `null` (propuesta mía, adoptada).
+- D2 (`protocols: []` válido): decisión mía tras dudar con el asistente.
+- Aceptar o ajustar D1-D8 tras la revisión, y pasar la corrección a Claude Code (F2, F4).
+
 ## 1. Directrices entregadas a la unidad
 
 - Stack obligatorio: Express, TypeScript, MongoDB. Puerto 8888.
 - Metodo: Spec-Driven Development (spec -> plan -> tasks -> implementacion).
 - Criterio de aceptacion: `tests.sh` (comparacion exacta del string de respuesta).
-- Decisiones de diseno tomadas por el ingeniero (no propuestas por la IA):
+- Decisiones de diseno (propuestas por el asistente de chat, ver seccion 0, y adoptadas por el ingeniero):
   - Strategy + Registry con prioridad numerica por protocolo.
   - Dos tipos de protocolo: filtros y preferencias (comparadores).
   - El orden de llegada de los protocolos no determina la prioridad.
@@ -21,7 +41,7 @@ Registro del proceso de desarrollo asistido por IA: directrices, fases de recali
 | F1 | Genera `specs/spec.md`, `plan.md` y `tasks.md` sin codigo, segun el prompt inicial. Anade decisiones propias (D1-D8 en spec.md: desempate por orden de llegada, `protocols` vacio permitido, protocolo desconocido -> 400, 400 no auditados, DELETE 204, paginacion en `/audit`) y compara `distSq` con 10000 para evitar coma flotante en el limite de 100. | Pendiente de mi revision. Las decisiones D1-D8 son de la IA, no mias: las valido o corrijo antes de implementar. Verificado a mano que los tests 9-13 salen con las prioridades definidas (prioritize-mech=20 antes que closest=30). |
 | F2 | (Revision de F1) La unidad propuso D1-D8. | Aprobadas todas, con correcciones mias: (D2, D5) dejar escritas como decisiones del ingeniero; (D3) validar `protocols` como array de strings contra el registro, sin validar incompatibilidades; (D4) incoherencia detectada: si `allies` negativo da 400, `enemies.number` negativo/no entero tambien, y 0 solo ignora el punto; validar `type` y coordenadas; (D6) 404 en id inexistente y 400 en id con formato invalido; (D8) orden por fecha desc, array plano con total en `X-Total-Count`, `limit` invalido -> 400 y >100 recortado. Spec y plan actualizados. |
 | F3 | Implementacion completa (T1-T22): dominio con Strategy+Registry, pipeline O(n), persistencia Mongoose, HTTP con zod, scripts y README. | Adaptaciones al repo existente: los tests van junto al codigo (`src/**/*.test.ts`, segun `jest.config.js`) y se usa `tsx` en vez de `ts-node-dev`; unica dependencia nueva, `zod`. **Desvio de proceso de la IA**: el plan decia TDD (test primero) pero escribio el dominio antes que los tests; compensado con 36 tests (incl. los 13 de `test_cases.txt` leidos del fichero, limite 100/100.01, fallbacks, orden de protocolos, extensibilidad). Verificado: `npm test` 36/36, `tsc` sin errores, `./tests.sh` 13/13 contra Mongo real, y a mano 400/404/204/`X-Total-Count`/limit/skip/ids invalidos/JSON malformado y los tres scripts. |
-| F4 | (Revision del ingeniero sobre F3) Detecta tres desvios que la unidad no habia visto: (1) `validateBody` reemplazaba `req.body` por la salida de zod, que descarta campos desconocidos, asi que la auditoria no guardaba el body "tal cual"; (2) `express.json()` limita a 100 KB y un scan grande daria 413; (3) si Mongo cae, `POST /radar` da 500. | (1) Corregido en codigo: ya no se reescribe `req.body`. (2) Limite subido a 5 MB. (3) Decision mia, documentada en spec: se mantiene el 500 porque el enunciado exige persistir en un sistema critico y no se devuelve un objetivo sin auditar. Nuevo `src/app.test.ts` (5 tests HTTP con repositorio en memoria) que cubre string exacto, body original auditado, scan de ~1 MB, 500 por fallo de persistencia y 400 no auditado. Total 41 tests. |
+| F4 | (Revision de F3 hecha con el asistente de chat; el ingeniero la valida y pide corregirla) Se detectan tres desvios que la unidad no habia visto: (1) `validateBody` reemplazaba `req.body` por la salida de zod, que descarta campos desconocidos, asi que la auditoria no guardaba el body "tal cual"; (2) `express.json()` limita a 100 KB y un scan grande daria 413; (3) si Mongo cae, `POST /radar` da 500. | (1) Corregido en codigo: ya no se reescribe `req.body`. (2) Limite subido a 5 MB. (3) Decision mia, documentada en spec: se mantiene el 500 porque el enunciado exige persistir en un sistema critico y no se devuelve un objetivo sin auditar. Nuevo `src/app.test.ts` (5 tests HTTP con repositorio en memoria) que cubre string exacto, body original auditado, scan de ~1 MB, 500 por fallo de persistencia y 400 no auditado. Total 41 tests. |
 
 ## 3. Prompts exactos
 
