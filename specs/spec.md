@@ -108,6 +108,8 @@ Un protocolo nuevo = **un fichero** que implementa `Protocol { name, priority, f
 ## 6. Requisitos no funcionales
 
 - Tamaño máximo del body JSON: **5 MB** (el defecto de Express, 100 KB, daría 413 con scans grandes).
+- Máximo de **50.000 puntos** en `scan` y **100 elementos** en `protocols`; si se superan, 400. La longitud se comprueba antes de validar los elementos, y un 400 devuelve como mucho **20 errores**: sin estos topes, un body inválido de 5 MB generaba un error por elemento y agotaba la memoria.
+- Los campos desconocidos que Mongo no puede almacenar (carácter nulo en la clave, clave `_bsontype`, anidamiento excesivo) dan **500**, como cualquier fallo de persistencia: no se devuelve un objetivo sin auditar.
 - Persistencia obligatoria: si la auditoría no se puede guardar (p. ej. Mongo caído), `POST /radar` responde **500** aunque el cálculo estuviera hecho. **Decisión**: el enunciado exige persistir cada petición y resultado en un sistema crítico, así que no se devuelve un objetivo no auditado. Alternativa: responder igualmente y registrar el fallo. Con Mongo caído se espera como máximo **3 s** a encontrar servidor (`serverSelectionTimeoutMS`; el driver espera 30 s por defecto); el mismo límite se aplica al arrancar.
 
 - Capas: routes → controller → service → dominio puro → repository (interfaz + implementación Mongo). El dominio no importa Express ni Mongoose.
@@ -142,3 +144,4 @@ Propuestas por la unidad y validadas por el ingeniero (con los ajustes indicados
 | D7 | `scan: []` → 200 `null`, auditado. | Aprobada. |
 | D8 | `GET /audit`: array plano, orden `createdAt` desc, total en `X-Total-Count`, `limit` > 100 recortado a 100, `limit` inválido → 400. Si se prefiriera envoltorio `{items,total,limit,skip}`, documentarlo en el README. | Aprobada, ampliada. |
 | D9 | Auditoría guarda el body original sin reescribir; límite de body 5 MB; fallo de persistencia → 500 (ver §6). | Añadida tras revisión del ingeniero. |
+| D10 | Topes de 50.000 puntos, 100 protocolos y 20 errores por respuesta (ver §6). | Propuesta por la unidad en la revisión final, aprobada por el ingeniero. |

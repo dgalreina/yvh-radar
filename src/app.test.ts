@@ -3,6 +3,8 @@ import { Server } from 'http';
 import { createApp } from './app';
 import { RadarService } from './application/radarService';
 import { AuditService } from './application/auditService';
+import { MAX_PROTOCOLS, MAX_SCAN_POINTS } from './http/schemas/radarSchema';
+import { MAX_ERROR_DETAILS } from './http/middleware/validate';
 import { AuditRecord, AuditRepository } from './repositories/auditRepository';
 
 class MemoryRepo implements AuditRepository {
@@ -70,6 +72,31 @@ describe('HTTP', () => {
     const res = await post({ protocols: ['nope'], scan: [] });
     expect(res.status).toBe(400);
     expect(repo.records).toHaveLength(0);
+  });
+
+  describe('límites de tamaño', () => {
+    const point = { coordinates: { x: 1, y: 2 }, enemies: { type: 'soldier', number: 1 } };
+
+    it('acepta el máximo de puntos', async () => {
+      const res = await post({ protocols: [], scan: Array(MAX_SCAN_POINTS).fill(point) });
+      expect(res.status).toBe(200);
+    });
+
+    it.each([
+      ['scan', { protocols: [], scan: Array(MAX_SCAN_POINTS + 1).fill(1) }],
+      ['protocols', { protocols: Array(MAX_PROTOCOLS + 1).fill(1), scan: [] }],
+    ])('%s demasiado largo -> 400 con un único error, sin validar los elementos', async (path, body) => {
+      const res = await post(body);
+      expect(res.status).toBe(400);
+      const { details } = (await res.json()) as { details: { path: string }[] };
+      expect(details.map((d) => d.path)).toEqual([path]);
+    });
+
+    it('un 400 devuelve como mucho MAX_ERROR_DETAILS errores', async () => {
+      const res = await post({ protocols: [], scan: Array(1000).fill(1) });
+      expect(res.status).toBe(400);
+      expect(((await res.json()) as { details: unknown[] }).details).toHaveLength(MAX_ERROR_DETAILS);
+    });
   });
 
   describe('/audit', () => {

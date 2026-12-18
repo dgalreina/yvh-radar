@@ -1,14 +1,19 @@
 import { RequestHandler } from 'express';
-import { ZodTypeAny } from 'zod';
+import { ZodType } from 'zod';
 import { isValidObjectId } from 'mongoose';
 import { HttpError } from '../errors';
 
+/** Máximo de errores devueltos en un 400. */
+export const MAX_ERROR_DETAILS = 20;
+
 export const validateBody =
-  (schema: ZodTypeAny): RequestHandler =>
+  (schema: ZodType): RequestHandler =>
   (req, _res, next) => {
     const parsed = schema.safeParse(req.body);
     if (!parsed.success) {
-      const details = parsed.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message }));
+      const details = parsed.error.issues
+        .slice(0, MAX_ERROR_DETAILS)
+        .map((i) => ({ path: i.path.join('.'), message: i.message }));
       return next(new HttpError(400, 'Invalid request body', details));
     }
     // No se sustituye req.body: la auditoría guarda el body original tal cual.

@@ -53,6 +53,7 @@ propuso el asistente y qué decidí yo.
 | F3 | Implementacion completa (T1-T22): dominio con Strategy+Registry, pipeline O(n), persistencia Mongoose, HTTP con zod, scripts y README. | Adaptaciones al repo existente: los tests van junto al codigo (`src/**/*.test.ts`, segun `jest.config.js`) y se usa `tsx` en vez de `ts-node-dev`; unica dependencia nueva, `zod`. **Desvio de proceso de la IA**: el plan decia TDD (test primero) pero escribio el dominio antes que los tests; compensado con 36 tests (incl. los 13 de `test_cases.txt` leidos del fichero, limite 100/100.01, fallbacks, orden de protocolos, extensibilidad). Verificado: `npm test` 36/36, `tsc` sin errores, `./tests.sh` 13/13 contra Mongo real, y a mano 400/404/204/`X-Total-Count`/limit/skip/ids invalidos/JSON malformado y los tres scripts. |
 | F4 | (Revision de F3 hecha con el asistente de chat; el ingeniero la valida y pide corregirla) Se detectan tres desvios que la unidad no habia visto: (1) `validateBody` reemplazaba `req.body` por la salida de zod, que descarta campos desconocidos, asi que la auditoria no guardaba el body "tal cual"; (2) `express.json()` limita a 100 KB y un scan grande daria 413; (3) si Mongo cae, `POST /radar` da 500. | (1) Corregido en codigo: ya no se reescribe `req.body`. (2) Limite subido a 5 MB. (3) Decision mia, documentada en spec: se mantiene el 500 porque el enunciado exige persistir en un sistema critico y no se devuelve un objetivo sin auditar. Nuevo `src/app.test.ts` (5 tests HTTP con repositorio en memoria) que cubre string exacto, body original auditado, scan de ~1 MB, 500 por fallo de persistencia y 400 no auditado. Total 41 tests. |
 | F5 | (Revision final con Claude Opus en Claude Code, primero en solo lectura) Confirma 41/41 tests, `tsc` sin errores y `./tests.sh` 13/13. Propone: (1) dar permiso de ejecucion a los `.sh`, que en Linux dan `Permission denied`; (2) aceptar `protocols` como string suelto, por la frase "Protocolo o lista de protocolos"; (3) reducir la espera con Mongo caido, que tardaba 30 s en dar el 500; (4) anadir tests de `/audit`; (5) que `auditService` no importe `HttpError` de la capa HTTP; (6) valorar un resumen en `GET /audit` en vez de los scans completos, aunque recomienda dejarlo; (7) regenerar el zip, que llevaba finales de linea CRLF y fallaba en Linux. | (2) **Rechazada por mi**: una lista es un array, y tanto el ejemplo del enunciado (con un solo protocolo) como los 13 casos usan array; se mantiene D3, con el motivo anadido en la spec. (6) **No se aplica**, siguiendo la recomendacion de la unidad: `limit` ya acota el numero de registros y el listado muestra la peticion completa. **Aplicadas** (1), (3), (4) y (5): permisos en git; `serverSelectionTimeoutMS` de 3 s; 11 tests nuevos de `/audit`; `NotFoundError` en la capa de aplicacion, que el `errorHandler` traduce a 404. (7) **Aplicada**: zip regenerado desde git con finales de linea LF y permisos de ejecucion. Verificado: `npm test` 52/52, `tsc` sin errores, `./tests.sh` 13/13 contra Mongo real y 500 en 3,0 s con Mongo parado. Esta fila la redacto la unidad a peticion mia. |
+| F6 | (Segundo repaso con Claude Opus, a peticion mia, instalando el zip desde cero) Detecta un fallo que la unidad no vio en F5: un body invalido con muchos elementos generaba un error por elemento; con 4,8 MB, la respuesta 400 ocupaba 165 MB y el proceso llegaba a 1,4 GB de memoria. Subir el limite del body a 5 MB en F4 lo habia agravado. Tambien: (2) `npm audit` avisa de `mongoose` y `zod`; (3) algunos campos desconocidos que Mongo no puede guardar dan 500; (4) `plan.md` y README desfasados. | (1) **Corregido**: maximo de 50.000 puntos y 100 protocolos, comprobado antes de validar los elementos, y 20 errores por respuesta. Mismo body: 177 MB de memoria y respuesta de menos de 0,1 MB. Actualizar `zod` no bastaba: se probo y consumia mas. (2) **Corregido**: `mongoose` 9 y `zod` 4, 0 avisos en `npm audit --omit=dev`; los de MongoDB no afectaban a este uso. (3) **Se mantiene** el 500 y se documenta en la spec: no se devuelve un objetivo sin auditar. (4) **Corregido**. Verificado: `npm test` 56/56 (4 tests nuevos), `tsc` sin errores y `./tests.sh` 13/13 contra Mongo real. Esta fila la redacto la unidad a peticion mia. |
 
 ## 3. Prompts exactos
 
@@ -106,3 +107,15 @@ Ver `PROMPT_INICIAL.md`.
 ### Prompt 10 (F5, aplicacion de las mejoras)
 
 > si aplicalas y rellena la bitacora con lo que creas conveniente
+
+### Prompt 11 (F5, aprobacion del commit, el push y el zip)
+
+> si
+
+### Prompt 12 (F6, segundo repaso)
+
+> repasa de nuevo el codigo, lo ves perfecto ahora?
+
+### Prompt 13 (F6, aprobacion de las correcciones)
+
+> si

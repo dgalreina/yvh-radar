@@ -4,7 +4,7 @@ Servicio HTTP (Express + TypeScript + MongoDB) que decide qué punto debe atacar
 
 ## Requisitos
 
-- Node.js >= 20
+- Node.js >= 20.19
 - Docker (para MongoDB) o una instancia de Mongo accesible
 - `curl` y bash (en Windows, Git Bash) para `tests.sh` y los scripts
 
@@ -29,7 +29,7 @@ Variables de entorno:
 ## Pruebas
 
 ```bash
-npm test            # unitarios del dominio (incluye los casos de test_cases.txt)
+npm test            # dominio (incluye los casos de test_cases.txt) y API HTTP, sin necesidad de Mongo
 ./tests.sh          # aceptación contra el servidor en marcha (puerto 8888)
 ```
 
@@ -47,6 +47,7 @@ curl -X POST localhost:8888/radar -H 'Content-Type: application/json' -d '{
 
 - Sin objetivo válido: `200` con `null` (también se audita).
 - Body inválido (protocolo desconocido, `type` distinto de soldier/mech, números negativos o no enteros, JSON malformado…): `400` con `{"error","details"}`. Los 400 no se auditan.
+- Límites: body de 5 MB, 50.000 puntos en `scan` y 100 elementos en `protocols`. Un 400 devuelve como mucho 20 errores en `details`.
 - Protocolos: `closest-enemies`, `furthest-enemies`, `assist-allies`, `avoid-crossfire`, `prioritize-mech`, `avoid-mech`. El orden en que llegan no importa; cada uno tiene prioridad fija.
 - Objetivos a más de 100 de distancia (desde 0,0) y puntos con `enemies.number` 0 se ignoran. Empate total: gana el primero de la lista.
 

@@ -19,20 +19,20 @@ src/
   application/
     radarService.ts            # selectTarget + persistir auditoría
     auditService.ts            # list / get / delete
+    errors.ts                  # NotFoundError (sin conocimiento de HTTP)
   repositories/
     auditRepository.ts         # interfaz
-    mongoAuditRepository.ts    # Mongoose
-    auditModel.ts              # schema
+    mongoAuditRepository.ts    # Mongoose: schema, modelo e implementación
   http/
     routes/{radar,audit}.ts
     controllers/{radarController,auditController}.ts
-    middleware/{validate,errorHandler,notFound}.ts
+    middleware/{validate,errorHandler}.ts
     schemas/radarSchema.ts     # validación del body
-    errors.ts                  # HttpError / ValidationError
+    errors.ts                  # HttpError
   config.ts                    # lee env
   app.ts                       # createApp(deps) sin listen (testeable)
   server.ts                    # conecta Mongo y escucha
-tests/domain/                  # Jest
+  **/*.test.ts                 # Jest, junto al código (dominio y HTTP)
 scripts/                       # audit-list.sh, audit-get.sh, audit-delete.sh
 docker-compose.yml             # mongo
 ```
@@ -50,7 +50,7 @@ interface Protocol {
 }
 ```
 
-- `registry.ts` construye un `Map<string, Protocol>`; exporta `getProtocols(names)` y `knownProtocolNames()`.
+- `registry.ts` construye un `Map<string, Protocol>`; exporta `defaultRegistry` y `knownProtocolNames()`.
 - Prioridades: assist-allies 10, prioritize-mech 20, closest 30, furthest 30.
 
 ### Pipeline (`selectTarget(scan, protocols)`)
@@ -80,13 +80,13 @@ interface Protocol {
 
 ## 4. HTTP
 
-- `createApp({ radarService, auditService })` para poder probar con supertest sin Mongo si se quisiera.
+- `createApp({ radarService, auditService })` para poder probar la API sin Mongo, con un repositorio en memoria.
 - `express.json()` con manejo de JSON malformado → 400 (vía errorHandler).
 - Validación con **zod**: esquema único del body; `protocols` es `z.array(z.string())` refinado contra `knownProtocolNames()` (registro), por lo que un protocolo nuevo se acepta sin tocar el esquema. `enemies.number` y `allies`: `z.number().int().min(0)`; `type`: `z.enum(["soldier","mech"])`; coordenadas: `z.number().finite()`. Sin validación de incompatibilidades.
 - Query de `/audit`: `limit` entero > 0 (si no, 400) recortado a 100, def. 20; `skip` entero >= 0. Cabecera `X-Total-Count` (requiere `count` en el repositorio: `list` devuelve `{items,total}`). El body es un array plano.
 - Ids: validar ObjectId en middleware → 400; no encontrado → 404 (`HttpError`).
 - Respuesta de `/radar`: `res.json(result)`. Express serializa `{"x":0,"y":40}` sin espacios y en el orden de inserción, así que el string coincide con `tests.sh`. Se construye el objeto como `{ x, y }` explícitamente para garantizar el orden. `null` se serializa como `null`.
-- `errorHandler`: mapea `HttpError`→status, CastError de id→400, resto→500 sin filtrar stack.
+- `errorHandler`: mapea `HttpError`→status, `NotFoundError`→404, errores de body-parser→su 4xx, resto→500 sin filtrar stack.
 
 ## 5. Configuración
 
@@ -100,7 +100,7 @@ interface Protocol {
 
 ## 7. Dependencias
 
-Runtime: `express`, `mongoose`, `zod`, `dotenv`. Dev: `typescript`, `ts-node-dev`, `jest`, `ts-jest`, `@types/*`.
+Runtime: `express`, `mongoose`, `zod`, `dotenv`. Dev: `typescript`, `tsx`, `jest`, `ts-jest`, `@types/*`.
 Nota: ya hay `package.json` y `package-lock.json` en la raíz; los revisaré antes de modificarlos.
 
 ## 8. Scripts y docs
